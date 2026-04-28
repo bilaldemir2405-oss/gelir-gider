@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gelir Gider Pro</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body { font-family: Arial; padding:15px; background:#f0f2f5;}
+h2 { text-align:center; }
+input, select, button {
+width:100%; padding:12px; margin:6px 0;
+border-radius:8px; border:1px solid #ccc;
+}
+button { background:#222; color:#fff; }
+table { width:100%; margin-top:10px; border-collapse: collapse;}
+th, td { padding:8px; border:1px solid #ddd; text-align:center;}
+th { background:#333; color:#fff;}
+.net { font-weight:bold; }
+canvas { margin-top:20px; }
+</style>
+</head>
+<body>
+
+<h2>📊 Gelir Gider PRO</h2>
+
+<input type="date" id="tarih">
+<input type="number" id="gelir" placeholder="Gelir">
+<input type="number" id="gider" placeholder="Gider">
+
+<select id="kategori">
+<option>Malzeme</option>
+<option>Personel</option>
+<option>Fatura</option>
+<option>Diğer</option>
+</select>
+
+<button onclick="ekle()">Kaydet</button>
+
+<table>
+<thead>
+<tr>
+<th>Tarih</th>
+<th>Gelir</th>
+<th>Gider</th>
+<th>Kategori</th>
+<th>Net</th>
+<th>Sil</th>
+</tr>
+</thead>
+<tbody id="tablo"></tbody>
+</table>
+
+<h3>📈 Özet</h3>
+<p>Toplam Net: <span id="net">0</span> ₺</p>
+<p>Haftalık Net: <span id="hafta">0</span> ₺</p>
+<p>Aylık Net: <span id="ay">0</span> ₺</p>
+
+<button onclick="tumunuSil()">Tüm Verileri Sil</button>
+
+<canvas id="grafik"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+let veriler = JSON.parse(localStorage.getItem("data")) || [];
+
+function kaydet(){ localStorage.setItem("data", JSON.stringify(veriler)); }
+
+function ekle(){
+let tarih = document.getElementById("tarih").value;
+let gelir = Number(document.getElementById("gelir").value);
+let gider = Number(document.getElementById("gider").value);
+let kategori = document.getElementById("kategori").value;
+
+if(!tarih) return alert("Tarih gir");
+
+let net = gelir - gider;
+
+veriler.push({tarih, gelir, gider, kategori, net});
+kaydet();
+goster();
+}
+
+function sil(i){
+veriler.splice(i,1);
+kaydet();
+goster();
+}
+
+function tumunuSil(){
+if(confirm("Emin misin?")) {
+veriler = [];
+kaydet();
+goster();
+}
+}
+
+function goster(){
+let tablo = document.getElementById("tablo");
+tablo.innerHTML = "";
+
+let toplam = 0;
+let hafta = 0;
+let ay = 0;
+
+let now = new Date();
+let weekAgo = new Date(); weekAgo.setDate(now.getDate()-7);
+let monthAgo = new Date(); monthAgo.setMonth(now.getMonth()-1);
+
+veriler.forEach((v,i)=>{
+toplam += v.net;
+
+let d = new Date(v.tarih);
+
+if(d >= weekAgo) hafta += v.net;
+if(d >= monthAgo) ay += v.net;
+
+tablo.innerHTML += `
+<tr>
+<td>${v.tarih}</td>
+<td>${v.gelir}</td>
+<td>${v.gider}</td>
+<td>${v.kategori}</td>
+<td class="net">${v.net}</td>
+<td><button onclick="sil(${i})">X</button></td>
+</tr>`;
+});
+
+document.getElementById("net").innerText = toplam;
+document.getElementById("hafta").innerText = hafta;
+document.getElementById("ay").innerText = ay;
+
+grafik();
+}
+
+let chart;
+
+function grafik(){
+let ctx = document.getElementById("grafik").getContext("2d");
+
+let labels = veriler.map(v=>v.tarih);
+let data = veriler.map(v=>v.net);
+
+if(chart) chart.destroy();
+
+chart = new Chart(ctx,{
+type:"line",
+data:{
+labels:labels,
+datasets:[{label:"Net", data:data}]
+}
+});
+}
+
+if('serviceWorker' in navigator){
+navigator.serviceWorker.register('service-worker.js');
+}
+
+goster();
+</script>
+
+</body>
+</html>
